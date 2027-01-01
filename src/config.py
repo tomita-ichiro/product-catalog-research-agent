@@ -47,7 +47,7 @@ def load_settings() -> Settings:
     return Settings(
         llm_provider=os.getenv("LLM_PROVIDER", "openai").strip().lower(),
         openai_model=os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip(),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
         ollama_model=os.getenv("OLLAMA_MODEL", "llama3.2").strip(),
         embedding_model=os.getenv("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5").strip(),
     )
