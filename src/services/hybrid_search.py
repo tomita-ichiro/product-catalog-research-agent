@@ -210,7 +210,7 @@ class HybridSearchEngine:
                 4,
             )
 
-            if combined >= cfg.min_result_score:
+            if combined >= cfg.min_result_score or s_kw >= cfg.keyword_hit_floor:
                 hits.append(
                     SearchHit(
                         product=product,

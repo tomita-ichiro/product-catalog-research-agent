@@ -25,7 +25,7 @@ class ScoringConfig:
     dual_hit_bonus: float = 0.10
     semantic_hit_floor: float = 0.45
     keyword_hit_floor: float = 0.25
-    min_result_score: float = 0.25
+    min_result_score: float = 0.35
     auto_select_threshold: float = 0.72
     min_confidence_margin: float = 0.08
 
