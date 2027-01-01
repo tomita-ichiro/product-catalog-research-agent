@@ -90,7 +90,9 @@ class DictSemanticRetriever:
 
     def __init__(self, scores_by_query: dict[str, dict[str, float]]) -> None:
         self._scores = {
-            normalize_text(q): {pid: max(0.0, min(1.0, float(s))) for pid, s in mapping.items()}
+            normalize_text(q): {
+                pid: max(0.0, min(1.0, float(s))) for pid, s in mapping.items()
+            }
             for q, mapping in scores_by_query.items()
         }
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, ToolMessage
-import pytest
 
 from src.agent import build_catalog_agent, build_system_prompt, extract_last_ai_text
 from src.services.catalog_gateway import CatalogGateway
@@ -17,7 +17,7 @@ from src.services.semantic_index import DictSemanticRetriever
 class ScriptedToolChatModel(GenericFakeChatModel):
     """Offline deterministic chat model that supports bind_tools for create_agent."""
 
-    def bind_tools(self, tools: Any, **kwargs: Any) -> "ScriptedToolChatModel":
+    def bind_tools(self, tools: Any, **kwargs: Any) -> ScriptedToolChatModel:
         return self
 
 
@@ -40,7 +40,11 @@ async def test_agent_auto_selects_and_updates_state_through_async_middleware() -
             AIMessage(
                 content="",
                 tool_calls=[
-                    {"id": "tc_1", "name": "search_products", "args": {"query": "CBL-PVC-25"}}
+                    {
+                        "id": "tc_1",
+                        "name": "search_products",
+                        "args": {"query": "CBL-PVC-25"},
+                    }
                 ],
             ),
             AIMessage(content="Selected PVC Cable 2.5mm (P-0011) at MYR 1.75/MTR."),
@@ -58,7 +62,9 @@ async def test_agent_auto_selects_and_updates_state_through_async_middleware() -
     assert not any(m.clarification_locked for m in app.middleware.metrics)
 
 
-async def test_ambiguous_search_triggers_clarification_lock_then_details_on_next_turn() -> None:
+async def test_ambiguous_search_triggers_clarification_lock_then_details_on_next_turn() -> (
+    None
+):
     app = _build_test_app(
         scripted_responses=[
             # Turn 1: ambiguous search -> needs_clarification
@@ -72,15 +78,23 @@ async def test_ambiguous_search_triggers_clarification_lock_then_details_on_next
                     }
                 ],
             ),
-            AIMessage(content="1. [P-0018] Cable Gland PG16 (Brass)\n2. [P-0017] Cable Gland PG16 (Nylon)"),
+            AIMessage(
+                content="1. [P-0018] Cable Gland PG16 (Brass)\n2. [P-0017] Cable Gland PG16 (Nylon)"
+            ),
             # Turn 2: user picks P-0018 -> get_product_details
             AIMessage(
                 content="",
                 tool_calls=[
-                    {"id": "tc_2", "name": "get_product_details", "args": {"product_id": "P-0018"}}
+                    {
+                        "id": "tc_2",
+                        "name": "get_product_details",
+                        "args": {"product_id": "P-0018"},
+                    }
                 ],
             ),
-            AIMessage(content="P-0018 is Brass Cable Gland PG16, MYR 1.55/PCS, 350 in stock."),
+            AIMessage(
+                content="P-0018 is Brass Cable Gland PG16, MYR 1.55/PCS, 350 in stock."
+            ),
         ],
         semantic_scores={"cable gland pg16": {"P-0017": 0.80, "P-0018": 0.80}},
     )
@@ -103,7 +117,11 @@ async def test_multi_turn_shortlist_merges_quantities_across_turns() -> None:
             AIMessage(
                 content="",
                 tool_calls=[
-                    {"id": "tc_1", "name": "search_products", "args": {"query": "CBL-PVC-25"}}
+                    {
+                        "id": "tc_1",
+                        "name": "search_products",
+                        "args": {"query": "CBL-PVC-25"},
+                    }
                 ],
             ),
             AIMessage(
@@ -138,7 +156,9 @@ async def test_multi_turn_shortlist_merges_quantities_across_turns() -> None:
     )
 
     await app.ask("Find CBL-PVC-25 and add 2", thread_id="thread-shortlist")
-    state2 = await app.ask("Add 3 more and show my shortlist", thread_id="thread-shortlist")
+    state2 = await app.ask(
+        "Add 3 more and show my shortlist", thread_id="thread-shortlist"
+    )
 
     shortlist = state2["shortlist"]
     assert len(shortlist) == 1
@@ -151,7 +171,9 @@ async def test_multi_turn_shortlist_merges_quantities_across_turns() -> None:
     assert shortlist_payload["running_total"] == pytest.approx(8.75)
 
 
-async def test_error_recovery_blocks_ungrounded_id_and_invalid_quantity_without_crashing() -> None:
+async def test_error_recovery_blocks_ungrounded_id_and_invalid_quantity_without_crashing() -> (
+    None
+):
     app = _build_test_app(
         scripted_responses=[
             AIMessage(
@@ -169,7 +191,9 @@ async def test_error_recovery_blocks_ungrounded_id_and_invalid_quantity_without_
                     },
                 ],
             ),
-            AIMessage(content="I couldn't add those items because of validation errors."),
+            AIMessage(
+                content="I couldn't add those items because of validation errors."
+            ),
         ]
     )
 
@@ -184,7 +208,9 @@ async def test_error_recovery_blocks_ungrounded_id_and_invalid_quantity_without_
     assert "invalid_quantity" in errors
 
 
-async def test_progressive_disclosure_prompt_is_compact_and_loads_category_on_demand() -> None:
+async def test_progressive_disclosure_prompt_is_compact_and_loads_category_on_demand() -> (
+    None
+):
     gw = CatalogGateway()
     prompt = build_system_prompt(gw)
 
@@ -200,10 +226,16 @@ async def test_progressive_disclosure_prompt_is_compact_and_loads_category_on_de
             AIMessage(
                 content="",
                 tool_calls=[
-                    {"id": "tc_1", "name": "load_category_info", "args": {"category": "Electrical"}}
+                    {
+                        "id": "tc_1",
+                        "name": "load_category_info",
+                        "args": {"category": "Electrical"},
+                    }
                 ],
             ),
-            AIMessage(content="Loaded 5 Electrical items (and noted sibling Electricals category)."),
+            AIMessage(
+                content="Loaded 5 Electrical items (and noted sibling Electricals category)."
+            ),
         ]
     )
     state = await app.ask("Show me what is in Electrical", thread_id="thread-cat")

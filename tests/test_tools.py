@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from langgraph.types import Command
 import pytest
+from langgraph.types import Command
 
 from src.config import ScoringConfig
 from src.services.catalog_gateway import CatalogGateway
@@ -16,7 +16,9 @@ from src.state import add_shortlist_items
 from src.tools import build_tools
 
 
-def _tool_map(semantic_scores: dict[str, dict[str, float]] | None = None) -> dict[str, Any]:
+def _tool_map(
+    semantic_scores: dict[str, dict[str, float]] | None = None,
+) -> dict[str, Any]:
     gw = CatalogGateway()
     engine = HybridSearchEngine(
         gateway=gw,
@@ -38,12 +40,16 @@ def test_injected_params_are_hidden_from_llm_schemas() -> None:
     for name, tool_obj in tools.items():
         props = tool_obj.tool_call_schema.model_json_schema().get("properties", {})
         assert "state" not in props, f"{name} leaked 'state' to LLM schema"
-        assert "tool_call_id" not in props, f"{name} leaked 'tool_call_id' to LLM schema"
+        assert "tool_call_id" not in props, (
+            f"{name} leaked 'tool_call_id' to LLM schema"
+        )
 
 
 async def test_search_products_auto_select_updates_state_and_fits_budget() -> None:
     tools = _tool_map({"cbl-pvc-25": {"P-0011": 0.80, "P-0012": 0.72}})
-    res = await tools["search_products"].coroutine(query="CBL-PVC-25", tool_call_id="tc_1")
+    res = await tools["search_products"].coroutine(
+        query="CBL-PVC-25", tool_call_id="tc_1"
+    )
 
     assert isinstance(res, Command)
     assert res.update["selected_product"]["id"] == "P-0011"
@@ -56,9 +62,13 @@ async def test_search_products_auto_select_updates_state_and_fits_budget() -> No
     assert payload["product"]["code"] == "CBL-PVC-25"
 
 
-async def test_search_products_ambiguous_returns_clarification_prompt_under_2000_chars() -> None:
+async def test_search_products_ambiguous_returns_clarification_prompt_under_2000_chars() -> (
+    None
+):
     tools = _tool_map({"cable gland pg16": {"P-0017": 0.80, "P-0018": 0.80}})
-    res = await tools["search_products"].coroutine(query="Cable Gland PG16", tool_call_id="tc_2")
+    res = await tools["search_products"].coroutine(
+        query="Cable Gland PG16", tool_call_id="tc_2"
+    )
 
     assert isinstance(res, Command)
     assert res.update["selected_product"] is None
@@ -87,7 +97,9 @@ async def test_search_products_no_results_returns_friendly_dict() -> None:
     assert len(json.dumps(res, ensure_ascii=False)) <= 2000
 
 
-def test_get_product_details_truncates_p0061_under_2000_chars_preserving_key_fields() -> None:
+def test_get_product_details_truncates_p0061_under_2000_chars_preserving_key_fields() -> (
+    None
+):
     tools = _tool_map()
     res = tools["get_product_details"].func(product_id="P-0061", tool_call_id="tc_4")
 
@@ -126,7 +138,10 @@ def test_add_to_shortlist_valid_grounded_product_emits_reducer_command() -> None
     # Apply through the real custom reducer twice and verify quantity merge
     shortlist = add_shortlist_items([], res1.update["shortlist"])
     res2 = tools["add_to_shortlist"].func(
-        product_id="P-0001", quantity=3, state={**state, "shortlist": shortlist}, tool_call_id="tc_7"
+        product_id="P-0001",
+        quantity=3,
+        state={**state, "shortlist": shortlist},
+        tool_call_id="tc_7",
     )
     shortlist = add_shortlist_items(shortlist, res2.update["shortlist"])
     assert len(shortlist) == 1
@@ -148,7 +163,12 @@ def test_add_to_shortlist_valid_grounded_product_emits_reducer_command() -> None
 def test_add_to_shortlist_rejects_ungrounded_invented_catalog_id() -> None:
     """Section 6.d guardrail: real catalog ID P-0001 is blocked if never seen in this session."""
     tools = _tool_map()
-    empty_state = {"messages": [], "seen_product_ids": [], "selected_product": None, "shortlist": []}
+    empty_state = {
+        "messages": [],
+        "seen_product_ids": [],
+        "selected_product": None,
+        "shortlist": [],
+    }
 
     res = tools["add_to_shortlist"].func(
         product_id="P-0001", quantity=2, state=empty_state, tool_call_id="tc_9"
@@ -170,7 +190,9 @@ def test_add_to_shortlist_rejects_invalid_quantities(bad_qty: Any) -> None:
     assert res["error"] == "invalid_quantity"
 
 
-def test_add_to_shortlist_rejects_nonexistent_product_and_flags_dirty_warnings() -> None:
+def test_add_to_shortlist_rejects_nonexistent_product_and_flags_dirty_warnings() -> (
+    None
+):
     tools = _tool_map()
     state = {"messages": [], "seen_product_ids": ["P-0053", "P-0028", "P-9999"]}
 
@@ -195,7 +217,9 @@ def test_add_to_shortlist_rejects_nonexistent_product_and_flags_dirty_warnings()
     assert any("out of stock" in w.lower() for w in oos_payload["warnings"])
 
 
-def test_get_shortlist_reads_state_only_without_calling_catalog_and_handles_null_price() -> None:
+def test_get_shortlist_reads_state_only_without_calling_catalog_and_handles_null_price() -> (
+    None
+):
     class _ForbiddenGateway:
         def __getattr__(self, name: str) -> Any:
             raise AssertionError(f"get_shortlist must NOT call CatalogGateway.{name}")
@@ -240,7 +264,9 @@ def test_get_shortlist_reads_state_only_without_calling_catalog_and_handles_null
     assert len(json.dumps(res, ensure_ascii=False)) <= 2000
 
 
-def test_load_category_info_filters_accurately_flags_electrical_drift_and_fits_budget() -> None:
+def test_load_category_info_filters_accurately_flags_electrical_drift_and_fits_budget() -> (
+    None
+):
     tools = _tool_map()
 
     # Exact Electrical category (5 items) + flags sibling 'Electricals' drift
@@ -255,7 +281,9 @@ def test_load_category_info_filters_accurately_flags_electrical_drift_and_fits_b
     assert len(elec.update["seen_product_ids"]) == 5
 
     # Largest category (13 items) must still fit <= 2,000 chars
-    cables = tools["load_category_info"].func(category="Cables & Wiring", tool_call_id="tc_15")
+    cables = tools["load_category_info"].func(
+        category="Cables & Wiring", tool_call_id="tc_15"
+    )
     assert isinstance(cables, Command)
     assert len(cables.update["messages"][0].content) <= 2000
     cables_payload = json.loads(cables.update["messages"][0].content)

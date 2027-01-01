@@ -87,7 +87,9 @@ def format_product_for_tool(
     price = product.get("price")
     stock = product.get("stock")
     raw_code = str(product.get("code", "")).strip()
-    cleaned_desc = truncate_text(dedupe_description(str(product.get("description", ""))), max_desc_chars)
+    cleaned_desc = truncate_text(
+        dedupe_description(str(product.get("description", ""))), max_desc_chars
+    )
 
     if stock is None:
         stock_status = "unknown_or_discontinued"
@@ -160,7 +162,10 @@ def enforce_tool_char_budget(payload: dict[str, Any], *, max_chars: int = 2000) 
     return json.dumps(
         {
             "status": candidate.get("status", "truncated"),
-            "message": truncate_text(str(candidate.get("message", "Output truncated to fit limit.")), max_chars - 80),
+            "message": truncate_text(
+                str(candidate.get("message", "Output truncated to fit limit.")),
+                max_chars - 80,
+            ),
         },
         ensure_ascii=False,
     )[:max_chars]
@@ -170,7 +175,9 @@ class CatalogGateway:
     """Safe, read-only gateway wrapping CatalogService."""
 
     def __init__(self, service: CatalogService | None = None) -> None:
-        self._service = service if service is not None else CatalogService(page_mode="strict")
+        self._service = (
+            service if service is not None else CatalogService(page_mode="strict")
+        )
 
     def all_products(self) -> list[dict[str, Any]]:
         return [dict(row) for row in self._service.all_products()]
@@ -206,13 +213,13 @@ class CatalogGateway:
         target = normalize_text(category)
         if not target:
             return []
-        base = target[:-1] if target.endswith("s") else target
+        base = target.removesuffix("s")
         related: list[str] = []
         for cat in self._service.list_categories():
             norm_cat = normalize_text(cat)
             if norm_cat == target:
                 continue
-            cat_base = norm_cat[:-1] if norm_cat.endswith("s") else norm_cat
+            cat_base = norm_cat.removesuffix("s")
             if cat_base == base:
                 related.append(cat)
         return related
@@ -226,8 +233,12 @@ class CatalogGateway:
     ) -> list[dict[str, Any]]:
         """Non-blocking wrapper around CatalogService.search with real category filtering."""
         total = len(self._service.all_products())
-        raw_hits = await asyncio.to_thread(self._service.search, query, limit=total, offset=0)
+        raw_hits = await asyncio.to_thread(
+            self._service.search, query, limit=total, offset=0
+        )
         if category:
             target = normalize_text(category)
-            raw_hits = [row for row in raw_hits if normalize_text(row["category"]) == target]
+            raw_hits = [
+                row for row in raw_hits if normalize_text(row["category"]) == target
+            ]
         return [dict(row) for row in raw_hits[:limit]]

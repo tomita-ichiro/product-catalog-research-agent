@@ -28,7 +28,9 @@ def test_gateway_returns_defensive_copies() -> None:
     assert svc.get_product("P-0001")["name"] == "Hex Bolt M12 x 50mm"
 
 
-def test_gateway_preserves_legacy_leading_zero_ids_and_strips_input_whitespace() -> None:
+def test_gateway_preserves_legacy_leading_zero_ids_and_strips_input_whitespace() -> (
+    None
+):
     gw = CatalogGateway()
     assert gw.get_product(" 0090012 ")["id"] == "0090012"
     with pytest.raises(ProductNotFound):

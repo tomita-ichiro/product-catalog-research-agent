@@ -18,8 +18,8 @@ Auto-select decision (two-gate rule):
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from src.config import ScoringConfig
@@ -106,7 +106,9 @@ class HybridSearchEngine:
         """Return (keyword_score in [0, 1], exact_match_bonus)."""
         code_norm = normalize_text(str(product.get("code", "")))
         name_norm = normalize_text(str(product.get("name", "")))
-        desc_norm = normalize_text(dedupe_description(str(product.get("description", ""))))
+        desc_norm = normalize_text(
+            dedupe_description(str(product.get("description", "")))
+        )
 
         code_compact = compact_alnum(code_norm)
         name_compact = compact_alnum(name_norm)
@@ -160,7 +162,9 @@ class HybridSearchEngine:
         q_compact = compact_alnum(query)
         q_tokens = _tokenize_normalized(query)
         return {
-            str(product["id"]): self._score_keyword_single(q_norm, q_compact, q_tokens, product)
+            str(product["id"]): self._score_keyword_single(
+                q_norm, q_compact, q_tokens, product
+            )
             for product in products
         }
 
@@ -241,7 +245,11 @@ class HybridSearchEngine:
 
         top_hits = hits[: max(1, limit)]
         top1 = top_hits[0]
-        margin = round(top1.score - top_hits[1].score, 4) if len(top_hits) > 1 else top1.score
+        margin = (
+            round(top1.score - top_hits[1].score, 4)
+            if len(top_hits) > 1
+            else top1.score
+        )
 
         is_confident = top1.score >= cfg.auto_select_threshold
         is_unambiguous = len(top_hits) == 1 or margin >= cfg.min_confidence_margin

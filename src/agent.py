@@ -12,8 +12,8 @@ Wires:
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
 import os
+from dataclasses import dataclass
 from typing import Any
 
 from langchain.agents import create_agent
@@ -103,7 +103,9 @@ def build_chat_model(settings: Settings) -> BaseChatModel:
         try:
             from langchain_ollama import ChatOllama
         except ImportError as exc:
-            raise ImportError("Install langchain-ollama to use LLM_PROVIDER=ollama.") from exc
+            raise ImportError(
+                "Install langchain-ollama to use LLM_PROVIDER=ollama."
+            ) from exc
         return ChatOllama(model=settings.ollama_model, temperature=0)
 
     raise ValueError(
@@ -138,7 +140,9 @@ class CatalogAgentApp:
     search_engine: HybridSearchEngine
     middleware: CatalogAgentMiddleware
 
-    async def ask(self, user_message: str, *, thread_id: str = "default") -> dict[str, Any]:
+    async def ask(
+        self, user_message: str, *, thread_id: str = "default"
+    ) -> dict[str, Any]:
         """Run one async conversation turn on a persistent thread_id."""
         return await self.agent.ainvoke(
             {"messages": [HumanMessage(content=user_message)]},

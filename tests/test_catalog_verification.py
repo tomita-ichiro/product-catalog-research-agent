@@ -13,8 +13,9 @@ import hashlib
 import json
 from pathlib import Path
 
-from catalog import CatalogService, ProductNotFound
 import pytest
+
+from catalog import CatalogService, ProductNotFound
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -87,7 +88,11 @@ def test_data_contains_expected_messy_erp_records() -> None:
     assert svc.get_product("P-0031")["code"] == "sw-2g-13a"
 
     # Identical display name across distinct products (Nylon vs Brass in description)
-    assert svc.get_product("P-0017")["name"] == svc.get_product("P-0018")["name"] == "Cable Gland PG16"
+    assert (
+        svc.get_product("P-0017")["name"]
+        == svc.get_product("P-0018")["name"]
+        == "Cable Gland PG16"
+    )
 
     # Swapped code and name
     p55 = svc.get_product("P-0055")

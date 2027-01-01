@@ -79,7 +79,9 @@ async def test_compact_normalization_matches_wd40_and_6mm_decimal() -> None:
     assert cable_decision.candidates[0].product["id"] == "P-0022"
 
 
-async def test_field_weighting_ranks_mcb_above_distribution_board_cross_mention() -> None:
+async def test_field_weighting_ranks_mcb_above_distribution_board_cross_mention() -> (
+    None
+):
     """P-0028 mentions 'MCB 63A Curve C' in description, but P-0024 owns it in name/code."""
     engine = _make_engine({})
     decision = await engine.search("mcb 63 amp c curve")
@@ -90,9 +92,13 @@ async def test_field_weighting_ranks_mcb_above_distribution_board_cross_mention(
         assert ids.index("P-0024") < ids.index("P-0028")
 
 
-async def test_pure_semantic_hit_finds_zero_overlap_product_with_clarification() -> None:
+async def test_pure_semantic_hit_finds_zero_overlap_product_with_clarification() -> (
+    None
+):
     """Zero keyword overlap + strong semantic score surfaces the right product safely."""
-    engine = _make_engine({"disposable hand protection": {"P-0050": 0.78, "P-0048": 0.40}})
+    engine = _make_engine(
+        {"disposable hand protection": {"P-0050": 0.78, "P-0048": 0.40}}
+    )
     decision = await engine.search("disposable hand protection")
 
     assert decision.status == "needs_clarification"
@@ -129,4 +135,8 @@ async def test_empty_query_and_regex_metacharacters_are_handled_safely() -> None
 
     # Hostile regex characters must never crash or cause backtracking
     hostile_decision = await engine.search("bolt (m12)+ [test]*?^$")
-    assert hostile_decision.status in {"auto_selected", "needs_clarification", "no_results"}
+    assert hostile_decision.status in {
+        "auto_selected",
+        "needs_clarification",
+        "no_results",
+    }

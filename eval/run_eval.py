@@ -11,10 +11,10 @@ Compares:
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
 import json
-from pathlib import Path
 import sys
+from dataclasses import dataclass
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -78,7 +78,9 @@ async def evaluate_hybrid(
     config: ScoringConfig,
 ) -> list[QueryEvalRow]:
     """Run HybridSearchEngine across all eval queries and capture full diagnostics."""
-    engine = HybridSearchEngine(gateway=gateway, semantic_retriever=retriever, config=config)
+    engine = HybridSearchEngine(
+        gateway=gateway, semantic_retriever=retriever, config=config
+    )
     rows: list[QueryEvalRow] = []
     for item in queries:
         decision = await engine.search(item["query"], limit=5)
@@ -128,7 +130,9 @@ def diff_runs(
     }
 
 
-def print_hybrid_report(title: str, config: ScoringConfig, rows: list[QueryEvalRow]) -> None:
+def print_hybrid_report(
+    title: str, config: ScoringConfig, rows: list[QueryEvalRow]
+) -> None:
     passed = sum(1 for r in rows if r.passed)
     auto_rows = [r for r in rows if r.status == "auto_selected"]
     auto_correct = sum(1 for r in auto_rows if r.passed)
@@ -151,7 +155,7 @@ def print_hybrid_report(title: str, config: ScoringConfig, rows: list[QueryEvalR
     for r in rows:
         mark = "PASS" if r.passed else "FAIL"
         print(
-            f"{mark:<4} {r.query:<35} {r.expected_id:<8} {str(r.top1_id):<8} {r.status:<20} "
+            f"{mark:<4} {r.query:<35} {r.expected_id:<8} {r.top1_id!s:<8} {r.status:<20} "
             f"{r.top_score:>6.3f} {r.margin:>6.3f} {r.s_sem:>5.2f} {r.s_kw:>5.2f} "
             f"{r.exact_bonus:>4.2f} {r.dual_bonus:>4.2f}"
         )
@@ -170,7 +174,9 @@ async def run_edge_probes(
     retriever: SemanticRetriever,
     config: ScoringConfig,
 ) -> None:
-    engine = HybridSearchEngine(gateway=gateway, semantic_retriever=retriever, config=config)
+    engine = HybridSearchEngine(
+        gateway=gateway, semantic_retriever=retriever, config=config
+    )
     probes = [
         "SW-2G-13A",
         "MCB-63A-C",
@@ -181,7 +187,9 @@ async def run_edge_probes(
     for q in probes:
         d = await engine.search(q, limit=5)
         top_ids = [(c.product["id"], c.score) for c in d.candidates[:3]]
-        print(f"  {q!r:<32} -> {d.status:<20} top={d.top_score:.3f} margin={d.margin:.3f} hits={top_ids}")
+        print(
+            f"  {q!r:<32} -> {d.status:<20} top={d.top_score:.3f} margin={d.margin:.3f} hits={top_ids}"
+        )
 
 
 async def main() -> None:
@@ -203,8 +211,12 @@ async def main() -> None:
         queries, gateway=gateway, retriever=retriever, config=RUN2_AFTER_CONFIG
     )
 
-    print_hybrid_report("Run 1 (Before Tuning: 0.35 sem / 0.65 kw)", RUN1_BEFORE_CONFIG, run1_rows)
-    print_hybrid_report("Run 2 (After Tuning: 0.60 sem / 0.40 kw)", RUN2_AFTER_CONFIG, run2_rows)
+    print_hybrid_report(
+        "Run 1 (Before Tuning: 0.35 sem / 0.65 kw)", RUN1_BEFORE_CONFIG, run1_rows
+    )
+    print_hybrid_report(
+        "Run 2 (After Tuning: 0.60 sem / 0.40 kw)", RUN2_AFTER_CONFIG, run2_rows
+    )
 
     diff = diff_runs(run1_rows, run2_rows)
     print("\n=== Per-Query Diff (Run 1 -> Run 2) ===")

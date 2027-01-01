@@ -9,15 +9,17 @@ Implements the required AgentState shape:
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Dict, List, Optional
+from typing import Annotated, Any, NotRequired
 
 from langgraph.graph.message import add_messages
-from typing_extensions import NotRequired, TypedDict
+from typing_extensions import TypedDict
 
 REPLACE_MARKER_KEY = "__replace__"
 
 
-def replace_shortlist(items: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+def replace_shortlist(
+    items: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """Build a list-typed replace signal for add_shortlist_items.
 
     Pass no arguments (or empty list) to clear the shortlist; pass new items
@@ -26,7 +28,7 @@ def replace_shortlist(items: Optional[List[Dict[str, Any]]] = None) -> List[Dict
     return [{REPLACE_MARKER_KEY: True}, *(items or [])]
 
 
-def _validate_shortlist_item(raw: Dict[str, Any]) -> Dict[str, Any]:
+def _validate_shortlist_item(raw: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise ValueError("Shortlist item must be a dict.")
 
@@ -45,9 +47,9 @@ def _validate_shortlist_item(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def add_shortlist_items(
-    existing: Optional[List[Dict[str, Any]]],
-    incoming: Optional[List[Dict[str, Any]] | Dict[str, Any]],
-) -> List[Dict[str, Any]]:
+    existing: list[dict[str, Any]] | None,
+    incoming: list[dict[str, Any]] | dict[str, Any] | None,
+) -> list[dict[str, Any]]:
     """Custom LangGraph reducer for the agent's shortlist.
 
     Behaviour:
@@ -57,13 +59,13 @@ def add_shortlist_items(
       `{"__replace__": True, "items": [...]}`) that clears and resets the list.
     - Returns fresh dicts so prior state snapshots are never mutated in place.
     """
-    base_items: List[Dict[str, Any]] = [dict(item) for item in (existing or [])]
+    base_items: list[dict[str, Any]] = [dict(item) for item in (existing or [])]
 
     if incoming is None:
         return base_items
 
     is_replace = False
-    updates: List[Dict[str, Any]]
+    updates: list[dict[str, Any]]
 
     if isinstance(incoming, dict):
         if incoming.get(REPLACE_MARKER_KEY) is True:
@@ -72,16 +74,24 @@ def add_shortlist_items(
         else:
             updates = [incoming]
     elif isinstance(incoming, list):
-        if incoming and isinstance(incoming[0], dict) and incoming[0].get(REPLACE_MARKER_KEY) is True:
+        if (
+            incoming
+            and isinstance(incoming[0], dict)
+            and incoming[0].get(REPLACE_MARKER_KEY) is True
+        ):
             is_replace = True
             updates = list(incoming[1:])
         else:
             updates = list(incoming)
     else:
-        raise ValueError(f"Unsupported shortlist update payload: {type(incoming).__name__}")
+        raise ValueError(
+            f"Unsupported shortlist update payload: {type(incoming).__name__}"
+        )
 
-    merged: List[Dict[str, Any]] = [] if is_replace else base_items
-    index_by_id: Dict[str, int] = {str(item["id"]): idx for idx, item in enumerate(merged)}
+    merged: list[dict[str, Any]] = [] if is_replace else base_items
+    index_by_id: dict[str, int] = {
+        str(item["id"]): idx for idx, item in enumerate(merged)
+    }
 
     for raw_item in updates:
         item = _validate_shortlist_item(raw_item)
@@ -101,11 +111,11 @@ def add_shortlist_items(
 
 
 def merge_seen_product_ids(
-    existing: Optional[List[str]],
-    incoming: Optional[List[str]],
-) -> List[str]:
+    existing: list[str] | None,
+    incoming: list[str] | None,
+) -> list[str]:
     """Order-preserving union of catalog product IDs observed in this session."""
-    result: List[str] = list(existing or [])
+    result: list[str] = list(existing or [])
     seen = set(result)
     for raw_id in incoming or []:
         pid = str(raw_id).strip()
@@ -119,6 +129,6 @@ class AgentState(TypedDict):
     """State schema passed to langchain.agents.create_agent."""
 
     messages: Annotated[list, add_messages]
-    selected_product: NotRequired[Optional[Dict[str, Any]]]
-    shortlist: NotRequired[Annotated[Optional[List[Dict[str, Any]]], add_shortlist_items]]
-    seen_product_ids: NotRequired[Annotated[Optional[List[str]], merge_seen_product_ids]]
+    selected_product: NotRequired[dict[str, Any] | None]
+    shortlist: NotRequired[Annotated[list[dict[str, Any]] | None, add_shortlist_items]]
+    seen_product_ids: NotRequired[Annotated[list[str] | None, merge_seen_product_ids]]

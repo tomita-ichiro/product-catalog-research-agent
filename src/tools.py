@@ -16,9 +16,9 @@ Every tool output is strictly capped at `max_chars` (default 2,000 characters).
 
 from __future__ import annotations
 
-from decimal import Decimal
 import json
-from typing import Annotated, Any, Dict, List
+from decimal import Decimal
+from typing import Annotated, Any
 
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool, InjectedToolCallId, tool
@@ -37,11 +37,11 @@ from src.state import AgentState, replace_shortlist
 MAX_ORDER_QUANTITY = 100_000
 
 
-def _bounded_dict(payload: Dict[str, Any], *, max_chars: int) -> Dict[str, Any]:
+def _bounded_dict(payload: dict[str, Any], *, max_chars: int) -> dict[str, Any]:
     return json.loads(enforce_tool_char_budget(payload, max_chars=max_chars))
 
 
-def _format_price_label(product: Dict[str, Any]) -> str:
+def _format_price_label(product: dict[str, Any]) -> str:
     price = product.get("price")
     currency = product.get("currency", "MYR")
     uom = product.get("uom", "PCS")
@@ -50,19 +50,23 @@ def _format_price_label(product: Dict[str, Any]) -> str:
     return f"{currency} {price:.2f}/{uom}"
 
 
-def _build_clarification_prompt(query: str, candidates: List[Dict[str, Any]]) -> str:
+def _build_clarification_prompt(query: str, candidates: list[dict[str, Any]]) -> str:
     lines = [f"Multiple products match '{query}'. Which one did you mean?"]
     for idx, item in enumerate(candidates, start=1):
         price_label = _format_price_label(item)
         lines.append(
             f"{idx}. [{item['id']}] {item['name']} (SKU: {item['code']}) — {price_label}"
         )
-    lines.append("Reply with the number or product ID (e.g., P-0018) to view full details.")
+    lines.append(
+        "Reply with the number or product ID (e.g., P-0018) to view full details."
+    )
     return "\n".join(lines)
 
 
 def _grounded_ids_from_state(state: AgentState) -> set[str]:
-    grounded: set[str] = {str(pid).strip() for pid in (state.get("seen_product_ids") or [])}
+    grounded: set[str] = {
+        str(pid).strip() for pid in (state.get("seen_product_ids") or [])
+    }
     selected = state.get("selected_product")
     if isinstance(selected, dict) and selected.get("id"):
         grounded.add(str(selected["id"]).strip())
@@ -77,14 +81,14 @@ def build_tools(
     search_engine: HybridSearchEngine,
     *,
     max_chars: int = 2000,
-) -> List[BaseTool]:
+) -> list[BaseTool]:
     """Construct all agent tools wired to injected gateway and hybrid search services."""
 
     @tool
     async def search_products(
         query: str,
         tool_call_id: Annotated[str, InjectedToolCallId],
-    ) -> Command | Dict[str, Any]:
+    ) -> Command | dict[str, Any]:
         """Search the product catalog by name, SKU code, or description.
 
         Automatically selects a single high-confidence unambiguous match and updates
@@ -94,8 +98,10 @@ def build_tools(
         decision = await search_engine.search(query, limit=5)
 
         if decision.status == "auto_selected" and decision.selected is not None:
-            formatted = format_product_for_tool(decision.selected.product, max_desc_chars=500)
-            payload: Dict[str, Any] = {
+            formatted = format_product_for_tool(
+                decision.selected.product, max_desc_chars=500
+            )
+            payload: dict[str, Any] = {
                 "status": "auto_selected",
                 "confidence": decision.top_score,
                 "margin": decision.margin,
@@ -107,13 +113,15 @@ def build_tools(
                 update={
                     "selected_product": formatted,
                     "seen_product_ids": [formatted["id"]],
-                    "messages": [ToolMessage(content=content, tool_call_id=tool_call_id)],
+                    "messages": [
+                        ToolMessage(content=content, tool_call_id=tool_call_id)
+                    ],
                 }
             )
 
         if decision.status == "needs_clarification":
-            formatted_candidates: List[Dict[str, Any]] = []
-            seen_ids: List[str] = []
+            formatted_candidates: list[dict[str, Any]] = []
+            seen_ids: list[str] = []
             for hit in decision.candidates[:5]:
                 full = format_product_for_tool(hit.product, max_desc_chars=90)
                 formatted_candidates.append(
@@ -130,7 +138,9 @@ def build_tools(
                 )
                 seen_ids.append(full["id"])
 
-            clarification_prompt = _build_clarification_prompt(decision.query, formatted_candidates)
+            clarification_prompt = _build_clarification_prompt(
+                decision.query, formatted_candidates
+            )
             payload = {
                 "status": "needs_clarification",
                 "query": decision.query,
@@ -144,7 +154,9 @@ def build_tools(
                 update={
                     "selected_product": None,
                     "seen_product_ids": seen_ids,
-                    "messages": [ToolMessage(content=content, tool_call_id=tool_call_id)],
+                    "messages": [
+                        ToolMessage(content=content, tool_call_id=tool_call_id)
+                    ],
                 }
             )
 
@@ -162,7 +174,7 @@ def build_tools(
     def get_product_details(
         product_id: str,
         tool_call_id: Annotated[str, InjectedToolCallId],
-    ) -> Command | Dict[str, Any]:
+    ) -> Command | dict[str, Any]:
         """Fetch full price, stock, SKU, and description for one product by exact product_id."""
         cleaned_id = str(product_id).strip()
         try:
@@ -199,7 +211,7 @@ def build_tools(
         state: Annotated[AgentState, InjectedState],
         tool_call_id: Annotated[str, InjectedToolCallId],
         replace: bool = False,
-    ) -> Command | Dict[str, Any]:
+    ) -> Command | dict[str, Any]:
         """Add a verified product and positive integer quantity to the user's shortlist.
 
         Merges quantities automatically by product_id via the custom state reducer.
@@ -258,17 +270,21 @@ def build_tools(
             )
 
         formatted = format_product_for_tool(raw_product, max_desc_chars=160)
-        warnings: List[str] = []
+        warnings: list[str] = []
         stock = formatted["stock"]
         if stock is None:
             warnings.append("Stock is unknown (discontinued line).")
         elif stock == 0:
             warnings.append("Item is currently out of stock (stock=0).")
         elif quantity > stock:
-            warnings.append(f"Requested quantity ({quantity}) exceeds available stock ({stock}).")
+            warnings.append(
+                f"Requested quantity ({quantity}) exceeds available stock ({stock})."
+            )
 
         if formatted["price"] is None:
-            warnings.append("Price is under review with supplier and excluded from numeric totals.")
+            warnings.append(
+                "Price is under review with supplier and excluded from numeric totals."
+            )
 
         entry = {
             "id": formatted["id"],
@@ -281,7 +297,7 @@ def build_tools(
         }
         shortlist_update = replace_shortlist([entry]) if replace else [entry]
 
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "status": "ok",
             "action": "replaced_shortlist" if replace else "added_to_shortlist",
             "item": entry,
@@ -301,7 +317,7 @@ def build_tools(
     @tool
     def get_shortlist(
         state: Annotated[AgentState, InjectedState],
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Return the current shortlist and running total from agent state (does not query catalog)."""
         items = list(state.get("shortlist") or [])
         if not items:
@@ -323,7 +339,7 @@ def build_tools(
         total_units = 0
         unpriced_count = 0
         currencies: set[str] = set()
-        formatted_lines: List[Dict[str, Any]] = []
+        formatted_lines: list[dict[str, Any]] = []
 
         for item in items:
             qty = int(item["quantity"])
@@ -354,7 +370,7 @@ def build_tools(
             )
 
         currency_label = next(iter(currencies)) if len(currencies) == 1 else "MIXED"
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "status": "ok",
             "items": formatted_lines,
             "item_count": len(formatted_lines),
@@ -374,7 +390,7 @@ def build_tools(
     def load_category_info(
         category: str,
         tool_call_id: Annotated[str, InjectedToolCallId],
-    ) -> Command | Dict[str, Any]:
+    ) -> Command | dict[str, Any]:
         """Load the products inside a single catalog category on demand (progressive disclosure)."""
         products = gateway.products_by_category(category)
         if not products:
@@ -393,8 +409,8 @@ def build_tools(
             )
 
         canonical_category = str(products[0]["category"])
-        compact_rows: List[Dict[str, Any]] = []
-        seen_ids: List[str] = []
+        compact_rows: list[dict[str, Any]] = []
+        seen_ids: list[str] = []
         for row in products:
             pid = str(row["id"])
             seen_ids.append(pid)
@@ -410,7 +426,7 @@ def build_tools(
             )
 
         related = gateway.related_categories(canonical_category)
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "status": "ok",
             "category": canonical_category,
             "count": len(compact_rows),
